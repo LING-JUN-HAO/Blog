@@ -1,5 +1,6 @@
 ---
-title: "LIFF 產生分享圖片要等 7 秒？一路追到 canvas.toBlob 在 WebView 裡排隊"
+title: "LIFF 產生分享圖片要等 7 秒？一路追到 canvas.toBlob 在 LINE 瀏覽器裡排隊"
+date: 2026-12-02 15:36:53
 tags:
   - LIFF
   - LINE
@@ -7,18 +8,15 @@ tags:
   - Performance
 categories:
   - 前端開發
+ogCover: true
 description: "LIFF 活動頁在入門 Android 手機上產生邀請卡要等 7～10 秒。換掉 html2canvas、壓縮底圖、改輸出 JPEG 都沒用，最後發現是 canvas.toBlob 在 LINE 瀏覽器裡等不到空檔、遲遲不開始編碼，改用 toDataURL 後按下按鈕 38ms 就出圖。"
 ---
 
-<!--
-草稿備註（發布前刪除）
-- 已去識別化：不寫客戶、活動主題、LIFF ID、部署平台與網址。卡片統一叫「邀請卡」。
-- 「實驗」段落的數字來自 blog-labs/liff-canvas-toblob-delay，2026-12-02 用 Samsung A14 實機量測（LINE 瀏覽器與手機 Chrome 各一輪，底圖用實際專案那張）。其餘數字來自開發時的實機與模擬量測。
--->
+![toBlob 先排進 idle task 等了 4.1 秒才出圖，toDataURL 直接編碼 38ms 就出圖](https://res.cloudinary.com/dseg0uwc9/image/upload/f_auto,q_auto,w_1200,h_630,c_fill/v1796197004/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/liff-canvas-toblob-delay/liff-cover-dark.png)
 
 最近接了一個 LINE 官方帳號的活動。使用者在 LIFF 裡填幾個欄位、選一句想說的話，就會產生一張有自己頭貼和名字的邀請卡，可以長按存圖，也可以直接傳給親友。
 
-![邀請卡 LIFF 的流程：打開 LIFF、填寫內容、預覽卡片、產生邀請卡、分享或存圖，全部在使用者的手機上完成，伺服器不留存](images/liff-canvas-toblob-delay/liff-flow.png)
+![邀請卡 LIFF 的流程：打開 LIFF、填寫內容、預覽卡片、產生邀請卡、分享或存圖，全部在使用者的手機上完成，伺服器不留存](https://res.cloudinary.com/dseg0uwc9/image/upload/v1796196880/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/liff-canvas-toblob-delay/liff-flow.png)
 
 這個專案的限制是圖片只能在前端產生，伺服器不留存。
 
@@ -28,7 +26,7 @@ description: "LIFF 活動頁在入門 Android 手機上產生邀請卡要等 7�
 
 開發時我都在電腦上測，按下「產生邀請卡」按鈕，圖馬上就出來。拿手機用 LINE 瀏覽器打開，按下去卻只看到一個灰色框，要等 7～10 秒才變成圖片。測試機是我那支比較舊的入門 Android（Samsung A14），但使用者會用什麼手機打開，我沒辦法知道，所以還是要解決。
 
-![左邊是電腦，按下「產生邀請卡」按鈕約 0.1 秒就出圖；右邊是手機的 LINE 瀏覽器，按下後只看到灰色佔位框在轉圈，要等 7～10 秒](images/liff-canvas-toblob-delay/liff-delay-compare.png)
+![左邊是電腦，按下「產生邀請卡」按鈕約 0.1 秒就出圖；右邊是手機的 LINE 瀏覽器，按下後只看到灰色佔位框在轉圈，要等 7～10 秒](https://res.cloudinary.com/dseg0uwc9/image/upload/v1796196879/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/liff-canvas-toblob-delay/liff-delay-compare.png)
 
 一開始的做法是先用 HTML 和 CSS 排好卡片，再用 html2canvas 截成圖。後來我懷疑過三個原因，每次改完都還是慢。
 
