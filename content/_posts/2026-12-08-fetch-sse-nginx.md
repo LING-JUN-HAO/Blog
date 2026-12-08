@@ -90,7 +90,7 @@ Nginx 判斷閒置看的是 `proxy_read_timeout`，它算的是多久沒收到�
 
 補上重連之後，常常一重連就拿到 401。第一版的 token 只在一開始拿一次，存在記憶體裡，之後每次重連都拿這一顆。可是 token 過一段時間就會失效，而且我們的驗證服務只要有一個分頁換了新 token，舊的那顆就會馬上被撤銷。
 
-其他 API 都是透過 Angular 的 HttpClient 發的，被擋下來時，攔截器會在背後換新 token 再重送。推播用的是 `fetch`，不經過 HttpClient，攔截器管不到，所以重連時常常帶著已經失效的 token，一直拿到 401。
+其他 API 都是透過 `HttpClient` 發的，被擋下來時，Angular 的 HTTP 攔截器會在背後換新 token 再重送。推播用的是 `fetch`，不經過 HttpClient，攔截器管不到，所以重連時常常帶著已經失效的 token，一直拿到 401。
 
 我分兩步改。
 
@@ -290,5 +290,5 @@ token 失效有兩種。
 
 - **Nginx 閒置逾時**：連線太久沒資料，Nginx 會把它關掉，看的是 `proxy_read_timeout`，預設 60 秒。後端送心跳的間隔要比它短，中間如果還有別層 proxy，要比最短的那一層還短。
 - **Nginx 緩衝**：回應要帶 `X-Accel-Buffering: no`，或在 Nginx 設 `proxy_buffering off`，不然訊息可能卡在 Nginx。打開 DevTools 的 Network，看心跳有沒有準時送到。
-- **前端的攔截器管不到 fetch**：攔截器只會攔 HttpClient 發出的請求，自己用 `fetch` 發的不會經過它，token 過期了也沒人幫你換。所以推播每次重連都要重新讀當下的 token，拿到 401 時自己換一次再連。
+- **Angular 的攔截器管不到 fetch**：Angular 的 HTTP 攔截器只會攔 `HttpClient` 發出的請求，自己用 `fetch` 發的不會經過它，token 過期了也沒人幫你換。所以推播每次重連都要重新讀當下的 token，拿到 401 時自己換一次再連。
 - **Oathkeeper proxy 回應時間上限**：一個回應最多只能寫 120 秒左右。開著推播什麼都不做，看幾秒後斷線，如果每次都斷在差不多的秒數，Console 還跳出 `ERR_HTTP2_PROTOCOL_ERROR`，就是有一層在切連線，讓後端在那之前自己結束串流就好。
