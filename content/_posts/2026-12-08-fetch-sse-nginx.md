@@ -12,8 +12,6 @@ ogCover: true
 description: "推播 API 要在 Authorization header 帶 token，瀏覽器內建的 EventSource 加不了 header，所以我直接用 fetch 接 SSE。接上之後遇到三個問題，連線閒置被 Nginx 關掉、重連時帶著過期的 token、連線每 120 秒被 Oathkeeper proxy 切斷。這篇記錄我怎麼一個一個處理，還有斷線後隔多久再連、漏掉的訊息怎麼補、要不要改用現成的套件。"
 ---
 
-![瀏覽器用 fetch 接上推播服務的 text/event-stream，連線先後因為 idle、401、120s 三種原因斷掉，每次斷掉後再接回去](https://res.cloudinary.com/dseg0uwc9/image/upload/f_auto,q_auto,w_1200,h_630,c_fill/v1796712400/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/fetch-sse-nginx/sse-cover-dark.png)
-
 ![推播的完整流程，① 瀏覽器帶 token 連線，重連時再帶上 Last-Event-ID，② Nginx Gateway 轉給 Oathkeeper proxy，③ token 有效才放行到推播服務，token 只在連線時檢查；④ 訊息中心（公告與通知的後端服務）發布公告或通知，存進資料庫後發出事件到 Kafka，⑤ 推播服務（維持 SSE 連線的後端服務）收到事件，⑥ 找出要通知的連線，送出 messageId 並標明是公告還是通知，⑦ 瀏覽器用 messageId 向訊息中心抓這則訊息](https://res.cloudinary.com/dseg0uwc9/image/upload/v1796712398/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/fetch-sse-nginx/sse-architecture.png)
 
 先模擬一個你在實務上可能會遇到的情境。使用者開著系統的時候，只要有新的公告或通知發給他，不用重新整理頁面，收件匣就要馬上出現這則訊息，個人通知還要跳出提示。
@@ -204,11 +202,7 @@ data: {"messageId":"0193a5c2-...","interactionType":"notification"}
 
 不過 `retry:` 只能趁連線還通的時候送。後端整個掛掉，或一開始就連不上，前端收不到新的秒數，只能照上次講好的秒數一直重試，沒辦法失敗越多次等越久，也沒辦法讓每個分頁錯開時間重連。
 
-三個套件的差別在前端能不能自己決定要等多久。
-
-- **fetch-event-source**：前端可以自己決定。斷線時它會呼叫 `onerror`，在裡面回傳這次要等幾毫秒就好；沒有回傳，才照 `retry:` 的秒數。
-- **eventsource**：前端沒辦法自己決定。它照瀏覽器 `EventSource` 的規格做，規格裡重連要等多久，本來就只能由後端用 `retry:` 告訴前端。
-- **eventsource-client**：一樣只能等後端送 `retry:`。它沒有要跟 `EventSource` 一模一樣，README 也把「自己設定重連方式」列成功能，只是這項還在待辦清單裡，目前還沒做。
+三個套件裡，只有 fetch-event-source 讓前端自己決定要等多久。斷線時它會呼叫 `onerror`，在裡面回傳這次要等幾毫秒就好，沒回傳才照 `retry:`。eventsource 照瀏覽器 `EventSource` 的規格做，規格裡等多久只能由後端用 `retry:` 決定。eventsource-client 也只能等 `retry:`，README 雖然把「自己設定重連方式」列成功能，但這項還在待辦清單裡。
 
 > [@microsoft/fetch-event-source - npm](https://www.npmjs.com/package/@microsoft/fetch-event-source)
 
@@ -216,19 +210,19 @@ data: {"messageId":"0193a5c2-...","interactionType":"notification"}
 
 > [eventsource-client - npm](https://www.npmjs.com/package/eventsource-client)
 
-三個套件都沒有現成的退避和隨機抖動。`@microsoft/fetch-event-source` 可以自己寫退避，但 2021 年之後就沒再更新。
+所以三個都沒有現成的退避和隨機抖動。fetch-event-source 可以自己寫退避，可是 2021 年之後就沒再發版。
 
-我原本想先試 eventsource，它一直有在更新，遇到 401 也會停下來。看了原始碼才發現，它停下來的不只 401。只要回應不是 200，它就把連線關掉、不再重連，503 也一樣。如果推播服務部署時回了一次 503，推播就停了，要等使用者重新整理頁面才會恢復。
+我本來想先試 eventsource，它還在持續更新，遇到 401 也會停下來。看了原始碼才發現，它不只遇到 401 會停，只要回應不是 200 就關掉連線、不再重連，503 也一樣。推播服務部署時只要回一次 503，推播就停了，使用者要重新整理頁面才會恢復。
 
-要用它，外面就要再包一層。
+要用它，就要在外面再包一層，自己處理這三件事。
 
-- **連線被關掉時**：看狀態碼決定，401 就換 token，5xx 就照退避等一下，然後自己 new 一個新的 `EventSource`。
-- **它準備自己重連時**：它只會固定等 3 秒。想照退避的秒數等，就要先把它關掉，再自己 new 一個。
-- **自己 new 的新連線**：不記得上一條收到的 id，`Last-Event-ID` 要自己記、自己放進 header。
+- **連線被關掉時**：看狀態碼，401 就換 token，5xx 就照退避等一下，再自己 new 一個 `EventSource`。
+- **它自己要重連時**：它只會等 3 秒。想照退避的秒數等，就要先把它關掉，再自己 new 一個。
+- **自己 new 的連線**：不記得上一條收到的 id，`Last-Event-ID` 要自己記、自己放進 header。
 
 包到最後，重連幾乎都是自己寫的，套件只剩下解析串流，還要另外寫程式繞過它內建的重連。
 
-我想交給套件的只有解析。eventsource 自己也是用同一個作者的 eventsource-parser 來解析串流，這個套件只做解析，把讀到的文字交給它，它把事件拆好給你，不發請求，也不管重連。
+我想交給套件的只有解析。eventsource 本身就是用同一個作者的 eventsource-parser 解析串流。這個套件只做解析，把讀到的文字丟給它，它把事件拆好交給你，不發請求，也不管重連。
 
 | | eventsource | eventsource-parser |
 | --- | --- | --- |
