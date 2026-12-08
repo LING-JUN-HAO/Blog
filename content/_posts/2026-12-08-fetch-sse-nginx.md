@@ -80,15 +80,15 @@ Value is sensitive and has been redacted. To see the value set config key "log.l
 
 一開始後端沒有送心跳，沒有新訊息的時候，連線上完全沒有資料。那時前端也還沒處理重連，連線被 Nginx 關掉之後就再也收不到推播，只能重新整理頁面，所以我先補上斷線重連。
 
-Nginx 判斷閒置看的是 `proxy_read_timeout`，它算的是多久沒收到後端的資料，不是整條連線開了多久。預設是 60 秒，我們的 Nginx Gateway 沒有另外調，所以只要後端 60 秒內送一點東西過來，連線就不會被關。後端改成每 15 秒送一次 `event: heartbeat`，這個事件沒有內容，前端收到直接跳過。
+Nginx 判斷閒置看的是 `proxy_read_timeout`，它算的是多久沒收到後端的資料，不是整條連線開了多久。預設是 60 秒。假設我們的 Nginx Gateway 沒有另外調，只要後端 60 秒內送一點東西過來，連線就不會被關。後端改成每 15 秒送一次 `event: heartbeat`，這個事件沒有內容，前端收到直接跳過。
 
 ![原本連上之後沒有新訊息，連線上沒有資料，最後被 Nginx 當成閒置連線關掉；改了之後每 15 秒送一次心跳，連線持續開著](https://res.cloudinary.com/dseg0uwc9/image/upload/v1796712406/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/fetch-sse-nginx/sse-scenario-idle.png)
 
-同一層還要注意緩衝。Nginx 預設會先把後端回來的資料存進緩衝區，再轉給瀏覽器，推播訊息可能就卡在 Nginx，沒辦法馬上送到前端。我們的 Nginx Gateway 沒有設定 `proxy_buffering off`，是推播服務用的 NestJS 處理掉的。NestJS 回 SSE 時會自動帶上 `X-Accel-Buffering: no`，Nginx 看到這個 header，就不會緩衝這個回應。我在測試環境量過，心跳每 15 秒準時送到瀏覽器，沒有卡住。如果你的後端不會自動帶這個 header，就要自己加，或在 Nginx 設定 `proxy_buffering off`。
+同一層還要注意緩衝。Nginx 預設會先把後端回來的資料存進緩衝區，再轉給瀏覽器，推播訊息可能就卡在 Nginx，沒辦法馬上送到前端。假設我們的 Nginx Gateway 沒有設定 `proxy_buffering off`，就要靠後端處理。推播服務用的是 NestJS，它回 SSE 時會自動帶上 `X-Accel-Buffering: no`，Nginx 看到這個 header，就不會緩衝這個回應。我在測試環境量過，心跳每 15 秒準時送到瀏覽器，沒有卡住。如果你的後端不會自動帶這個 header，就要自己加，或在 Nginx 設定 `proxy_buffering off`。
 
 ## 重連時帶上有效的 token
 
-補上重連之後，常常一重連就拿到 401。第一版的 token 只在一開始拿一次，存在記憶體裡，之後每次重連都拿這一顆。可是 token 過一段時間就會失效，而且我們的驗證服務只要有一個分頁換了新 token，舊的那顆就會馬上被撤銷。
+補上重連之後，常常一重連就拿到 401。第一版的 token 只在一開始拿一次，存在記憶體裡，之後每次重連都拿這一顆。可是 token 過一段時間就會失效。假設我們的驗證服務只要有一個分頁換了新 token，就會馬上撤銷舊的那顆，失效得就更快了。
 
 其他 API 都是透過 `HttpClient` 發的，被擋下來時，Angular 的 HTTP 攔截器會在背後換新 token 再重送。推播用的是 `fetch`，不經過 HttpClient，攔截器管不到，所以重連時常常帶著已經失效的 token，一直拿到 401。
 
@@ -97,7 +97,7 @@ Nginx 判斷閒置看的是 `proxy_read_timeout`，它算的是多久沒收到�
 1. **每次重連都重新讀目前存著的 token**：不再沿用推播自己記住的那顆。只要其他 API 換過 token，推播重連時就會讀到新的。可是如果這段時間使用者沒操作畫面，沒有 API 去換 token，存著的那顆可能已經過期，推播讀到的還是過期的 token。
 2. **拿到 401 時自己換 token**：先看其他 API 是不是剛好已經換過了，換過就拿新的再連一次；沒有的話，推播自己換一次 token 再連。
 
-專案裡的 token 都交給登入套件管，前面說的攔截器也是它提供的。換新 token 要用 refresh token，而我們的驗證服務會輪替（rotate）refresh token，用過一次就換一顆新的給你，舊的馬上不能用。要是推播和其他 API 剛好同時拿同一顆 refresh token 去換，先到的換到了，後到的拿的是已經不能用的那顆，就會被拒絕，直接被當成登入失效。
+專案裡的 token 都交給登入套件管，前面說的攔截器也是它提供的。換新 token 要用 refresh token。假設我們的驗證服務會輪替（rotate）refresh token，用過一次就換一顆新的給你，舊的馬上不能用。要是推播和其他 API 剛好同時拿同一顆 refresh token 去換，先到的換到了，後到的拿的是已經不能用的那顆，就會被拒絕，直接被當成登入失效。
 
 所以同一個頁面裡，同一時間只能有一個地方在換 token。推播換 token 也是叫登入套件的同一個方法，大家同時要換，它只會真的去換一次，其他人等它換好，拿新的就好。
 
@@ -118,7 +118,7 @@ Nginx 判斷閒置看的是 `proxy_read_timeout`，它算的是多久沒收到�
 
 加了心跳之後，連線還是每 120 秒左右就斷一次。我在測試環境統計了 435 次斷線，有 340 次落在 115～125 秒。連線上一直有心跳還是會斷，可見這次卡住的不是多久沒資料，而是一條連線最多能開多久。
 
-Nginx 的 log 寫著 `upstream prematurely closed connection`，upstream 是 Oathkeeper proxy，所以先斷的是 Nginx 後面那一層。Oathkeeper proxy 對寫回應的時間有上限，一個回應最多只能寫 120 秒左右。我們沒有另外設定，用的是預設值。推播的回應會一直寫下去，時間一到就被切掉。
+Nginx 的 log 寫著 `upstream prematurely closed connection`，upstream 是 Oathkeeper proxy，所以先斷的是 Nginx 後面那一層。Oathkeeper proxy 對寫回應的時間有上限，假設我們的 Oathkeeper proxy 沒有另外設定，一個回應最多只能寫 120 秒左右。推播的回應會一直寫下去，時間一到就被切掉。
 
 斷線本身不要緊，前端會自己重連。只是每斷一次就多一筆紅字，看起來像出了什麼錯。這跟我們走 HTTP/2 有關。HTTP/2 在同一條連線上同時跑很多個請求，每個請求是一條 stream。被 proxy 硬切的時候，送出來的是 `RST_STREAM`，意思是這條 stream 被異常中止，瀏覽器就會印出 `ERR_HTTP2_PROTOCOL_ERROR`，Nginx 也會留下錯誤紀錄。如果是後端自己把回應寫完，送的是 `END_STREAM`，代表正常結束，前端只會讀到「沒有資料了」，不會報錯。
 
@@ -280,7 +280,7 @@ token 失效有兩種。
 
 ![token 在連線途中失效：9:59:50 連上，10:00 token 過期或使用者登出，連線還開著，沒有人檢查 token，10:01 推播照樣送出 messageId；前端拿 messageId 走一般 API 抓內容，會重新檢查 token，過期就先換新 token 再抓，已經登出就換不到、不顯示這則訊息；連線結束後重連，過期的情況帶新 token 連上，登出的情況拿到 401、停止重連](https://res.cloudinary.com/dseg0uwc9/image/upload/v1796712403/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/fetch-sse-nginx/sse-scenario-expiry.png)
 
-從 token 失效到連線結束，這段空窗不會太長，重連時就會重新檢查 token。現在連線大約 120 秒就會被 Oathkeeper proxy 切斷，推播服務 100 秒主動結束的版本上線之後，空窗會再短一點。
+從 token 失效到連線結束，這段空窗不會太長。推播服務在 100 秒時就會主動結束連線，重連時會重新檢查 token。
 
 如果之後想讓連線一直開著，就不能只靠重連來檢查 token。推播服務可以在連上時記下 token 什麼時候到期，時間一到就自己結束串流，讓前端帶新 token 重連。不過這只擋得住自然過期，登出或換 token 這種撤銷，推播服務不會知道，還是要等連線結束才會發現。
 
