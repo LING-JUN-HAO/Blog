@@ -310,11 +310,9 @@ const stopListening = notificationBus.on('notification-badge', ({ data }) => mar
 
 ![分頁 A 和分頁 B 各有一份 event bus，頻道 notification.sync 和訊息類型 notification.read 都定義在共用的通訊套件。分頁 A 的子應用 X 呼叫 emit，event bus 先通知本頁顯示未讀數的子應用 Y，再用 BroadcastChannel notification.sync 送到分頁 B。分頁 B 的 event bus 收到後只分派給自己的子應用 Y，不再廣播](https://res.cloudinary.com/dseg0uwc9/image/upload/v1797479630/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/web-locks-broadcastchannel/event-bus.png)
 
-`emit` 先通知這個 bus 的訂閱者，再廣播出去。像通知已讀，同一個分頁裡用同一個 bus 訂閱的子應用，就能馬上更新未讀數。
+`emit` 先通知這個 bus 的訂閱者，再廣播出去。像通知已讀，同一個分頁裡用同一個 bus 訂閱的子應用，就能馬上更新未讀數。收到其他分頁的廣播時，只分派給本頁的訂閱者，不要再呼叫 `emit`，不然訊息會在分頁間來回傳。實際使用時，版本、欄位和重複訊息也可以在這一層檢查。
 
-收到其他分頁的廣播時，只分派給本頁的訂閱者，不要再呼叫 `emit`，不然訊息會在分頁間來回傳。實際使用時，版本、欄位和重複訊息也可以在這一層檢查。
-
-子應用卸載時，頁面沒有重新載入，bus 也還在，所以要呼叫 `on` 回傳的 `stopListening()` 取消訂閱。沒取消的話，子應用已經不在畫面上，handler 還是會繼續處理訊息。再掛載一次又會多訂閱一次，同一則訊息就會被處理兩次。每個子應用都要自己記得取消，難免有漏掉的時候，所以也可以讓通訊套件自動取消。Angular 的子應用可以把 `DestroyRef` 交給套件，元件銷毀時就自動取消訂閱。不是 Angular 的地方，可以讓 `on` 多收一個 `AbortSignal`，呼叫 `abort()` 時一起取消。
+子應用卸載時，頁面沒有重新載入，bus 也還在，所以要呼叫 `on` 回傳的 `stopListening()` 取消訂閱。沒取消的話，子應用已經不在畫面上，handler 還是會繼續處理訊息。再掛載一次又會多訂閱一次，同一則訊息就會被處理兩次。每個子應用都要自己記得取消，難免有漏掉的時候，所以也可以讓通訊套件自動取消。Angular 的子應用可以把 `DestroyRef` 交給套件，元件銷毀時就自動取消訂閱。不是 Angular 的地方，可以讓 `on` 多收一個 `AbortSignal`，子應用卸載時呼叫 `AbortController` 的 `abort()`，用同一個 `signal` 的訂閱就會一起取消。
 
 `CHANNELS` 只看得出有哪些頻道，看不出誰在訂閱。BroadcastChannel 也沒有像 `navigator.locks.query()` 那樣的查詢 API。所以範例的 `on` 多收一個訂閱者名稱，由 bus 記下來，開發時呼叫 `inspect()` 就能看到，例如 `notificationBus.inspect()` 會列出 `notification-badge`。查到的只有向這個 bus 訂閱的程式。
 
