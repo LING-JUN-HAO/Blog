@@ -23,6 +23,12 @@ description: 我是凌俊豪 Antonio，軟體工程師。近 3 年 Angular 企�
 
 [v-conf.vue.tw](https://v-conf.vue.tw/)。擔任開發組長，帶領團隊完成今年 VueConf Taiwan 的官方網站。
 
+- 負責 Nuxt 3 專案架構與開發流程規劃，貢獻約九成以上 commit
+- 截至 2026/11/19 累計 4,165 位使用者、2.8 萬次瀏覽；Google 收錄 62 個頁面，2026/8/18–11/17 搜尋 3,299 次曝光、1,004 次點擊
+- 使用 Nuxt 3、TypeScript 和 Tailwind CSS 編寫前端介面，整合 Nuxt Content、SEO、Image、Fonts、Color Mode 生態系
+- 使用 GSAP、Lenis、VueUse 打造動畫與互動效果，搭配 Reka UI 元件與 Zod 資料驗證
+- 建立 Storybook 元件系統，導入 ESLint、Commitizen、Conventional Changelog 工作流，部署於 Vercel
+
 ### 2025 WebConf Taiwan 官網｜開發核心成員
 
 [2025.webconf.tw](https://2025.webconf.tw/)。技術棧：Nuxt 3、Vue 3、TypeScript、Tailwind CSS、GSAP。
@@ -38,7 +44,7 @@ description: 我是凌俊豪 Antonio，軟體工程師。近 3 年 Angular 企�
 
 ### 公眾人物 LINE 官方帳號活動｜接案開發
 
-2026 年 9 月至今。
+2026 年 9 月至 11 月。
 
 - 獨立負責 2 個公眾人物 LINE 官方帳號的活動，從需求溝通、開發到上線維運，兩個帳號好友合計超過 5,500 人
 - 設計並實作 5 套以上 Flex Message 卡片互動流程，搭配 LIFF 讓使用者在 LINE 內完成操作，並一鍵分享給好友帶動擴散
@@ -85,7 +91,9 @@ description: 我是凌俊豪 Antonio，軟體工程師。近 3 年 Angular 企�
 
 2026 年 5 月。
 
-- 主持 2 場助教直播，講解每週主線任務，帶學員動手完成作業
+- 主持 2 場助教直播（每場 1～2 小時），以 live coding 帶學員從設計稿完成主線任務
+- Flex 切版任務「部落格文章卡片」：live coding 示範 Flexbox 排版與卡片切版
+- 最終任務「個人品牌網站」：live coding 從整理設計稿樣式到逐區塊開發，完成整頁 RWD 網站
 
 ### 六角學院｜React / Node.js / 切版專題教練
 
@@ -100,9 +108,9 @@ description: 我是凌俊豪 Antonio，軟體工程師。近 3 年 Angular 企�
 
 三屆 iThome 鐵人賽的系列文都收錄在這個部落格的[鐵人賽分類](/categories/iThome-鐵人賽/)：
 
-- 2026：[Angular 22 Signal 進化論](https://ithelp.ithome.com.tw/users/20116554/ironman/9939)，Modern Web 組完賽，共 30 篇
+- 2026：[Angular 22 Signal 進化論](https://ithelp.ithome.com.tw/users/20116554/ironman/9939)，Modern Web 組佳作，共 30 篇
 - 2025：[Line Bot × NestJS：30 天開發日記](https://ithelp.ithome.com.tw/users/20116554/ironman/8779)，Modern Web 組佳作
-- 2024：[Vue 3 初學者：用實作帶你看過核心概念](https://ithelp.ithome.com.tw/users/20116554/ironman/7800)
+- 2024：[Vue 3 初學者：用實作帶你看過核心概念](https://ithelp.ithome.com.tw/users/20116554/ironman/7800)，Modern Web 組完賽
 
 ## 演講與分享
 
