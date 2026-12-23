@@ -80,18 +80,16 @@ styles=css/styles.css css/custom.css
 
 我們的試做版大約 220 行 CSS，做法是把設計系統的 token 對到 PatternFly 的 CSS 變數。登入、忘記密碼、OTP、Passkey、錯誤頁都會一起換色，深色模式也能跟著切換。文案只在 `messages_zh_Hant.properties` 放要改的幾個 key，其他沿用 Keycloak 內建的繁體中文。打包時把主題資料夾複製進官方的 Keycloak image 就好，不用建置。
 
-第三方登入也不用改模板。在後台的 Identity providers 加上 Google，登入頁的表單下方就會多一個「使用 Google 登入」的按鈕。Google、Microsoft、GitHub 這些內建的類型都有圖示，用通用的 OpenID Connect 類型接上的服務只有預設圖示。按鈕的名稱和順序在後台設定，樣式用 `#social-<alias>` 這個 id 在 CSS 裡調，alias 是在後台替這個登入來源取的代號。
-
 依 client 換 logo 和文案也做得到。Keycloak 可以替每個 client 各選一個登入主題，所以可以做一個共用的父主題，再替每個機構做一個只換圖和文案的子主題。但每加一個機構就多一個主題資料夾，要重新打包 image、部署 Keycloak 才會生效。機構一多，改共用樣式時也要確認每個子主題都沒被影響。
 
-做不到的是依 client 改 HTML 結構，第三方登入按鈕就是一個例子。這些按鈕是共用的設定，每個 client 看到的都一樣。子主題可以用 CSS 把不要的按鈕藏起來，但按鈕還在 HTML 裡，只是畫面上看不到。
+第三方登入也不用改模板。在後台的 Identity providers 加上 Google，登入頁的表單下方就會多一個「使用 Google 登入」的按鈕。Google、Microsoft、GitHub 這些內建的類型都有圖示，用通用的 OpenID Connect 類型接上的服務只有預設圖示。按鈕的名稱和順序在後台設定，樣式用 `#social-<alias>` 這個 id 在 CSS 裡調，alias 是在後台替這個登入來源取的代號。
 
-另一種做法是把第三方登入按鈕放到前端 App 上。使用者在 App 按下「使用 Google 登入」按鈕，App 轉到 Keycloak 時在網址帶上 `kc_idp_hint=google`（google 是這個登入來源的 alias），Keycloak 就不顯示自己的登入頁，直接把使用者轉去 Google。每個 App 要放哪幾個按鈕自己決定。
+要讓每個機構只出現自己的第三方登入，可以把按鈕放到前端 App 上。使用者在 App 按下「使用 Google 登入」按鈕，App 轉到 Keycloak 時在網址帶上 `kc_idp_hint=google`（google 是這個登入來源的 alias），Keycloak 就不顯示自己的登入頁，直接把使用者轉去 Google。每個 App 要放哪幾個按鈕自己決定。
 
-不想讓按鈕出現在 Keycloak 的登入頁，可以在後台打開這個登入來源的 Hide on login page，`kc_idp_hint` 一樣能用。但這個開關也是共用的，要在登入頁上依 client 列出不同的按鈕，還是要覆寫模板。另外不管按鈕放在哪裡，使用者第一次用 Google 登入時，Keycloak 都可能顯示補填帳號資料的頁面，這些頁面一樣要套主題。
+不想讓按鈕出現在 Keycloak 的登入頁，可以在後台打開這個登入來源的 Hide on login page，`kc_idp_hint` 一樣能用。要在 Keycloak 的登入頁上依 client 列出不同的按鈕，就要覆寫模板。另外不管按鈕放在哪裡，使用者第一次用 Google 登入時，Keycloak 都可能顯示補填帳號資料的頁面，這些頁面一樣要套主題。
 
 - **CVE 檢查**：主題只有 CSS、圖片和 properties，沒有新增任何套件。PatternFly 包在 Keycloak 自己的 jar 裡，掃 image 時只看得到那個 jar，看不到 PatternFly 的版本，它的漏洞要靠升級 Keycloak 處理。
-- **升級成本**：修補版和小版本通常不用動 CSS，但小版本會調整頁面的 HTML 結構，升級後要把每一頁看過一遍。Keycloak 的 main 分支已經把登入介面升到 PatternFly 6，改用 `keycloak.v3` 當預設主題，並移除 `keycloak.v2` 的登入主題，預計在 Keycloak 27 發布。我用 Keycloak 27 的開發版（nightly）試過，`parent=keycloak.v2` 的子主題會因為找不到父主題載不進來，登入頁不會報錯，而是直接換回預設的 `keycloak.v3` 外觀，自己的 CSS 一行都沒套上，只有伺服器的 log 會留下警告。所以升級前就要先改 `parent`，照 PatternFly 5 變數寫的 CSS 也要逐條對到 PatternFly 6。官方有 PatternFly 5 轉 6 的遷移腳本，可以先用它看要改哪些地方。
+- **升級成本**：修補版和小版本通常不用動 CSS，但小版本會調整頁面的 HTML 結構，升級後要把每一頁看過一遍。Keycloak 的 main 分支已經把登入介面升到 PatternFly 6，改用 `keycloak.v3` 當預設主題，並移除 `keycloak.v2` 的登入主題，預計在 Keycloak 27 發布。我用 Keycloak 27 的開發版（nightly）試過，`parent=keycloak.v2` 的子主題找不到父主題，整個載不進來。登入頁不會報錯，而是直接換回預設的 `keycloak.v3` 外觀，自己的 CSS 完全沒套上，只有伺服器的 log 會留下警告。所以升級前就要先改 `parent`，照 PatternFly 5 變數寫的 CSS 也要逐條對到 PatternFly 6。官方有 PatternFly 5 轉 6 的遷移腳本，可以先用它看要改哪些地方。
 - **Weblate**：UTF-8 的 Java properties 可以直接放進 Weblate，另開一個元件管理。但這樣就有兩份翻譯，要只維護前端那份 JSON，就要在主題建置時用腳本轉成 properties。
 
 ### 覆寫 FreeMarker 模板（官方）
@@ -101,7 +99,7 @@ styles=css/styles.css css/custom.css
 一樣是繼承父主題，但把要改的頁面 `.ftl` 模板複製一份出來改，HTML 結構想怎麼改都可以。模板也讀得到 client 的屬性，可以在同一個主題裡依 client 決定要顯示什麼。第三方登入按鈕在 `keycloak.v2` 裡是獨立的 `social-providers.ftl`，只覆寫這一個檔案也行。
 
 - **CVE 檢查**：跟第一種一樣，模板不會新增套件。如果在模板裡另外載入前端套件，就要自己把它們加進 SBOM。
-- **升級成本**：覆寫了哪個檔案，那個檔案的上游修改就不會自動進來，資安修正也一樣，每次升級都要比對、手動搬。修補版也會動模板，例如 26.8.4 修了授權同意頁的一個安全問題，模板送出的欄位跟著改名，伺服器暫時還接受舊名稱。每一頁共用的外框 `template.ftl`（頁首、語系選單和表單外層）過去一年在 26.x 改了 5 次，其中兩次是加強輸出跳脫。1 月那次把部分訊息改成純文字顯示，4 月那次補上 JS 區塊裡的跳脫，還回補到修補版 26.6.2。到了 Keycloak 27，登入頁模板搬到 `base` 主題，結構也改了，覆寫的檔案要重做。
+- **升級成本**：覆寫了哪個檔案，那個檔案的上游修改就不會自動進來，資安修正也一樣，每次升級都要比對、手動搬。修補版也會動模板，例如 26.8.4 修了授權同意頁的一個安全問題，模板送出的欄位跟著改名，伺服器暫時還接受舊名稱。每一頁共用的外框 `template.ftl`（頁首、語系選單和表單外層）過去一年在 26.x 改了 5 次，其中兩次是加強輸出跳脫。1 月那次把部分訊息改成純文字顯示，4 月那次補上 JS 區塊裡的跳脫，還回補到修補版 26.6.2。到了 Keycloak 27，登入頁模板搬到 `base` 主題，結構也改了，覆寫的檔案要重做，`parent` 也要跟第一種一樣先改好。
 - **Weblate**：跟第一種一樣是 properties 檔。只改幾個共用字串時，也可以在 Keycloak 後台的翻譯覆寫（Realm overrides）直接改，或用 Admin REST API 同步進去。
 
 ### 用 Keycloakify 寫 React 主題（社群）
@@ -128,7 +126,9 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 Keycloak 能載
 
 一樣是 Keycloakify，只是改用 Angular 寫。我們也試做了一版，設計系統的 PrimeNG 元件可以直接用，接法跟前端 App 一樣，登入和密碼錯誤的提示都正常。
 
-試做時遇到三個問題。第一個是 Passkey。官方的 Angular 登入頁沒有 Passkey 按鈕，20 版和最新的 22 版都沒有，要自己接。我們照 React 版的做法接上後，在 26.8.3、26.8.4 和 Keycloak 27 的 nightly 上都能用 Passkey 登入。但註冊 Passkey 的頁面會失敗。Keycloak 修 CVE-2026-8830 時，在註冊頁的模板加了一個隱藏欄位，註冊用的 JS 會寫值進去，Keycloakify Angular 的註冊頁到 22 版都還沒補上，JS 找不到欄位就整個失敗，要自己覆寫這一頁。React 版的 Keycloakify 已經補上了，這也是社群套件要跟上 Keycloak 資安修正的例子。
+試做時遇到三個問題。第一個是 Passkey。官方的 Angular 登入頁沒有 Passkey 按鈕，20 版和最新的 22 版都沒有，要自己接。我們照 React 版的做法接上後，在 26.8.3、26.8.4 和 Keycloak 27 的 nightly 上都能用 Passkey 登入。
+
+但註冊 Passkey 的頁面會失敗。Keycloak 修 CVE-2026-8830 時，在註冊頁的模板加了一個隱藏欄位，註冊用的 JS 會寫值進去，Keycloakify Angular 的註冊頁到 22 版都還沒補上，JS 找不到欄位就整個失敗，要自己覆寫這一頁。React 版的 Keycloakify 已經補上了，這也是社群套件要跟上 Keycloak 資安修正的例子。
 
 第二個是沒改寫的內建頁面，只套 PrimeNG 的 class 不會有樣式。PrimeNG 要元件真的用到才會載入它的 CSS，所以要在外框放一個隱藏的元件，讓 CSS 先載入。第三個是大小，打包出來的主題 jar 有 10.7 MB，React 版是 2.8 MB。
 
@@ -150,13 +150,13 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 Keycloak 能載
 
 | 做法 | 官方或社群 | 依 client 切換 | CVE 檢查 | 修補版 | 小版本、Keycloak 27 | Weblate |
 | --- | --- | --- | --- | --- | --- | --- |
-| 繼承 keycloak.v2 | 官方 | 每個 client 選不同子主題，新增要重新部署，第三方登入按鈕共用 | 主題沒新增套件 | 不用動 | 小版本要看過各頁，27 沒改 parent 會變回預設外觀 | 用腳本把 JSON 轉成 properties |
+| 繼承 keycloak.v2 | 官方 | 每個 client 選不同子主題，新增要重新部署 | 主題沒新增套件 | 不用動 | 小版本要看過各頁，27 沒改 parent 會變回預設外觀 | 用腳本把 JSON 轉成 properties |
 | 覆寫 FreeMarker 模板 | 官方 | 同一主題讀 client 屬性 | 主題沒新增套件 | 改過的檔案要比對 | 每次比對，27 要重做 | 用腳本把 JSON 轉成 properties |
 | Keycloakify React | 社群 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 不用重新打包 | 等 Keycloakify 支援後重新建置，27 要 11.16.7 以上 | 直接 import JSON |
 | Keycloakify Angular | 社群 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 不用重新打包 | 同 React，還要跟 Angular 版本線 | 直接 import JSON |
 | 自己寫串接 | 官方機制，串接自己寫 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 用到的頁面都要檢查 | 每次都要自己追 | 直接讀 JSON |
 
-先看每個機構之間的差異有多大。如果只是換 logo、文案和配色，第三方登入按鈕也能共用，或改由前端 App 帶 `kc_idp_hint` 直接轉過去，那繼承 `keycloak.v2`、替每個 client 選一個子主題就夠了。這樣不用建置，也不用多掃 lockfile，只要預留 Keycloak 27 把 CSS 對到 PatternFly 6 的時間，而且要在升級前改好，不然登入頁會直接變回預設外觀。
+先看每個機構之間的差異有多大。如果只是換 logo、文案和配色，第三方登入也能改由前端 App 帶 `kc_idp_hint` 直接轉過去，那繼承 `keycloak.v2`、替每個 client 選一個子主題就夠了。這樣不用建置，也不用多掃 lockfile，只要預留 Keycloak 27 把 CSS 對到 PatternFly 6 的時間，而且要在升級前改好，不然登入頁會直接變回預設外觀。
 
 不過每加一個機構就多一個子主題。機構會一直增加的話，改用讀 client 屬性的覆寫模板或 Keycloakify 會比較省事。
 
