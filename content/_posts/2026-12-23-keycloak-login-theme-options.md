@@ -156,9 +156,9 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 Keycloak 能載
 | Keycloakify Angular | 社群 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 不用重新打包 | 同 React，還要跟 Angular 版本線 | 直接 import JSON |
 | 自己寫串接 | 官方機制，串接自己寫 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 用到的頁面都要檢查 | 每次都要自己追 | 直接讀 JSON |
 
-先看每個機構之間的差異有多大。如果只是換 logo、文案和配色，第三方登入也能改由前端 App 帶 `kc_idp_hint` 直接轉過去，那繼承 `keycloak.v2`、替每個 client 選一個子主題就夠了。這樣不用建置，也不用多掃 lockfile，只要預留 Keycloak 27 把 CSS 對到 PatternFly 6 的時間，而且要在升級前改好，不然登入頁會直接變回預設外觀。
+先看每個機構之間的差異有多大。如果只是換 logo、文案和配色，第三方登入也能改由前端 App 帶 `kc_idp_hint` 直接轉過去，那繼承 `keycloak.v2`、替每個 client 選一個子主題就夠了。這樣不用建置，也不用多掃 lockfile，只要預留 Keycloak 27 把 CSS 對到 PatternFly 6 的時間，而且要在升級前改好。
 
-不過每加一個機構就多一個子主題。機構會一直增加的話，改用讀 client 屬性的覆寫模板或 Keycloakify 會比較省事。
+不過機構會一直增加的話，子主題也會跟著變多，改用讀 client 屬性的覆寫模板或 Keycloakify 會比較省事。
 
 各機構的版面或顯示內容不一樣，或要做到跟設計稿一模一樣，就是在覆寫模板和 Keycloakify React 之間選。只改一兩個檔案，例如第三方登入按鈕，覆寫模板比較單純，代價是每次升級都要比對那幾個檔案，把上游的資安修正搬進來，所以最好避開 `template.ftl` 這種每頁共用的檔案。
 
