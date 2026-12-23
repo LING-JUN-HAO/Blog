@@ -88,7 +88,7 @@ styles=css/styles.css css/custom.css
 
 另一種做法是把第三方登入按鈕放到前端 App 上。使用者在 App 按下「使用 Google 登入」按鈕，App 轉到 Keycloak 時在網址帶上 `kc_idp_hint=google`（google 是這個登入來源的 alias），Keycloak 就不顯示自己的登入頁，直接把使用者轉去 Google。每個 App 要放哪幾個按鈕自己決定。
 
-不想讓按鈕出現在 Keycloak 的登入頁，可以在後台打開這個登入來源的 Hide on login page，`kc_idp_hint` 一樣能用。但這個開關對每個 client 都一樣，要在登入頁上依 client 列出不同的按鈕，還是要覆寫模板。使用者第一次用 Google 登入時，Keycloak 可能會顯示補填帳號資料的頁面，這些頁面一樣要套主題。
+不想讓按鈕出現在 Keycloak 的登入頁，可以在後台打開這個登入來源的 Hide on login page，`kc_idp_hint` 一樣能用。但這個開關也是共用的，要在登入頁上依 client 列出不同的按鈕，還是要覆寫模板。使用者第一次用 Google 登入時，Keycloak 可能會顯示補填帳號資料的頁面，這些頁面一樣要套主題。
 
 - **CVE 檢查**：主題只有 CSS、圖片和 properties，沒有新增任何套件。PatternFly 包在 Keycloak 自己的 jar 裡，掃 image 時只看得到那個 jar，看不到 PatternFly 的版本，它的漏洞要靠升級 Keycloak 處理。
 - **升級成本**：修補版和小版本通常不用動 CSS，但小版本會調整頁面的 HTML 結構，升級後要把每一頁看過一遍。Keycloak 的 main 分支已經把登入介面升到 PatternFly 6，改用 `keycloak.v3` 當預設主題，並移除 `keycloak.v2` 的登入主題，預計在 Keycloak 27 發布。到時 `parent` 要改，照 PatternFly 5 變數寫的 CSS 也要逐條對到 PatternFly 6。官方有 PatternFly 5 轉 6 的遷移腳本，可以先用它看要改哪些地方。
@@ -101,7 +101,7 @@ styles=css/styles.css css/custom.css
 一樣是繼承父主題，但把要改的頁面 `.ftl` 模板複製一份出來改，HTML 結構想怎麼改都可以。模板也讀得到 client 的屬性，可以在同一個主題裡依 client 決定要顯示什麼。第三方登入按鈕在 `keycloak.v2` 裡是獨立的 `social-providers.ftl`，只覆寫這一個檔案也行。
 
 - **CVE 檢查**：跟第一種一樣，模板不會新增套件。如果在模板裡另外載入前端套件，就要自己把它們加進 SBOM。
-- **升級成本**：覆寫了哪個檔案，那個檔案的上游修改就不會自動進來，每次升級都要比對、手動搬。修補版也會動模板，例如 26.8.4 修了授權同意頁的一個安全問題，模板送出的欄位跟著改名，伺服器暫時還接受舊名稱。每一頁共用的外框 `template.ftl`（頁首、語系選單和表單外層）過去一年在 26.x 改了 5 次，其中兩次是加強輸出跳脫。1 月那次把部分訊息改成純文字顯示，4 月那次補上 JS 區塊裡的跳脫，還回補到修補版 26.6.2。覆寫了這個檔案，這類修正就要自己搬進來。到了 Keycloak 27，登入頁模板搬到 `base` 主題，結構也改了，覆寫的檔案要重做。
+- **升級成本**：覆寫了哪個檔案，那個檔案的上游修改就不會自動進來，資安修正也一樣，每次升級都要比對、手動搬。修補版也會動模板，例如 26.8.4 修了授權同意頁的一個安全問題，模板送出的欄位跟著改名，伺服器暫時還接受舊名稱。每一頁共用的外框 `template.ftl`（頁首、語系選單和表單外層）過去一年在 26.x 改了 5 次，其中兩次是加強輸出跳脫。1 月那次把部分訊息改成純文字顯示，4 月那次補上 JS 區塊裡的跳脫，還回補到修補版 26.6.2。到了 Keycloak 27，登入頁模板搬到 `base` 主題，結構也改了，覆寫的檔案要重做。
 - **Weblate**：跟第一種一樣是 properties 檔。只改幾個共用字串時，也可以在 Keycloak 後台的翻譯覆寫（Realm overrides）直接改，或用 Admin REST API 同步進去。
 
 ### 用 Keycloakify 寫 React 主題（社群）
@@ -152,9 +152,9 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 Keycloak 能載
 | Keycloakify Angular | 社群 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 應該同 React，未實測 | 等 Keycloakify 支援，還要跟 Angular 版本線 | 同 React，未實測 |
 | 自己寫串接 | 官方機制，串接自己寫 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 用到的頁面都要檢查 | 每次都要自己追 | 直接讀 JSON |
 
-第一個要問的是，每個機構換一套 logo、文案和配色夠不夠。第三方登入按鈕也要能共用，或改由前端 App 帶 `kc_idp_hint` 直接轉過去。可以的話，繼承 `keycloak.v2` 再替每個 client 選子主題就好，不用建置、不用多掃 lockfile，要預留的是 Keycloak 27 把 CSS 對到 PatternFly 6 的時間。但機構會一直增加的話，每加一個都要重新打包部署，這時改用讀 client 屬性的覆寫模板或 Keycloakify 比較省事。
+第一個要問的是，每個機構換一套 logo、文案和配色夠不夠。第三方登入按鈕也要能共用，或改由前端 App 帶 `kc_idp_hint` 直接轉過去。可以的話，繼承 `keycloak.v2` 再替每個 client 選子主題就好，不用建置、不用多掃 lockfile，要預留的是 Keycloak 27 把 CSS 對到 PatternFly 6 的時間。但機構會一直增加的話，子主題也會跟著變多，改用讀 client 屬性的覆寫模板或 Keycloakify 比較省事。
 
-各機構的版面或顯示內容不一樣，或要做到跟設計稿一模一樣，就是在覆寫模板和 Keycloakify React 之間選。只改一兩個檔案，例如第三方登入按鈕，覆寫模板比較單純，代價是每次升級都要比對那幾個檔案，把上游的資安修正搬進來，所以最好避開 `template.ftl` 這種每頁共用的檔案。要改的頁面多、機構之間差異大，就用 Keycloakify React。新增機構只要在後台設好 client 屬性，不用重新打包主題，Keycloak 的資料格式也交給它追，CI 則要多掃一份 lockfile。只拉出真的要改的頁面，升級時要點過的頁面也比較少。Angular 版雖然能用設計系統的元件，但要多跟一條 Angular 的版本線，官方登入頁也沒有 Passkey；自己寫串接要自己追所有資料格式。這兩種我都不優先考慮。
+各機構的版面或顯示內容不一樣，或要做到跟設計稿一模一樣，就是在覆寫模板和 Keycloakify React 之間選。只改一兩個檔案，例如第三方登入按鈕，覆寫模板比較單純，代價是每次升級都要比對那幾個檔案，把上游的資安修正搬進來，所以最好避開 `template.ftl` 這種每頁共用的檔案。要改的頁面多、機構之間差異大，就用 Keycloakify React，新增機構只要設好 client 屬性，Keycloak 的資料格式也交給它追，CI 則要多掃一份 lockfile。只拉出真的要改的頁面，升級時要點過的頁面也比較少。Angular 版雖然能用設計系統的元件，但要多跟一條 Angular 的版本線，官方登入頁也沒有 Passkey；自己寫串接要自己追所有資料格式。這兩種我都不優先考慮。
 
 翻譯的部分，選哪一種都能讓前端的 JSON 當唯一來源。後三種直接讀 JSON，前兩種要在主題建置時用腳本挑出登入頁用到的 key，轉成 `messages_zh_Hant.properties`。Keycloak 伺服器帶過來的錯誤訊息，還是用 Keycloak 自己的翻譯。
 
