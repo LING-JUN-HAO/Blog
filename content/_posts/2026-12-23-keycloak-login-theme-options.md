@@ -91,7 +91,7 @@ styles=css/styles.css css/custom.css
 不想讓按鈕出現在 Keycloak 的登入頁，可以在後台打開這個登入來源的 Hide on login page，`kc_idp_hint` 一樣能用。但這個開關也是共用的，要在登入頁上依 client 列出不同的按鈕，還是要覆寫模板。另外不管按鈕放在哪裡，使用者第一次用 Google 登入時，Keycloak 都可能顯示補填帳號資料的頁面，這些頁面一樣要套主題。
 
 - **CVE 檢查**：主題只有 CSS、圖片和 properties，沒有新增任何套件。PatternFly 包在 Keycloak 自己的 jar 裡，掃 image 時只看得到那個 jar，看不到 PatternFly 的版本，它的漏洞要靠升級 Keycloak 處理。
-- **升級成本**：修補版和小版本通常不用動 CSS，但小版本會調整頁面的 HTML 結構，升級後要把每一頁看過一遍。Keycloak 的 main 分支已經把登入介面升到 PatternFly 6，改用 `keycloak.v3` 當預設主題，並移除 `keycloak.v2` 的登入主題，預計在 Keycloak 27 發布。到時 `parent` 要改，照 PatternFly 5 變數寫的 CSS 也要逐條對到 PatternFly 6。官方有 PatternFly 5 轉 6 的遷移腳本，可以先用它看要改哪些地方。
+- **升級成本**：修補版和小版本通常不用動 CSS，但小版本會調整頁面的 HTML 結構，升級後要把每一頁看過一遍。Keycloak 的 main 分支已經把登入介面升到 PatternFly 6，改用 `keycloak.v3` 當預設主題，並移除 `keycloak.v2` 的登入主題，預計在 Keycloak 27 發布。我用 Keycloak 27 的開發版（nightly）試過，`parent=keycloak.v2` 的子主題會因為找不到父主題載不進來，登入頁不會報錯，而是直接換回預設的 `keycloak.v3` 外觀，自己的 CSS 一行都沒套上，只有伺服器的 log 會留下警告。所以升級前就要先改 `parent`，照 PatternFly 5 變數寫的 CSS 也要逐條對到 PatternFly 6。官方有 PatternFly 5 轉 6 的遷移腳本，可以先用它看要改哪些地方。
 - **Weblate**：UTF-8 的 Java properties 可以直接放進 Weblate，另開一個元件管理。但這樣就有兩份翻譯，要只維護前端那份 JSON，就要在主題建置時用腳本轉成 properties。
 
 ### 覆寫 FreeMarker 模板（官方）
@@ -119,7 +119,7 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 Keycloak 能載
 另外設計系統的 PrimeNG 元件是 Angular 寫的，React 不能直接用，畫面要照設計系統的 token 重刻。
 
 - **CVE 檢查**：我用 syft 和 trivy 掃了放進主題 jar 的 Keycloak image，兩個工具都列出 500 多個 Java 套件，npm 套件是 0 個。jar 裡只有 Vite 打包壓縮過的 JS，沒有 `package.json`，工具找不到套件名稱和版本。改掃主題專案的 `pnpm-lock.yaml`，兩個工具都列出 React、keycloakify 等 7 個執行時用到的套件。Vite 只在建置時用到，所以不在清單裡。CI 要另外對這份 lockfile 跑 CVE 檢查。
-- **升級成本**：修補版不一定要重新打包。我把同一個 jar 直接放到 Keycloak 26.8.4 上，畫面和密碼登入都正常。前面提到的授權同意頁，Keycloakify 還是送舊的欄位名稱，從原始碼看 Keycloak 也還接受，但這種改動每次都要檢查。小版本要先確認 Keycloakify 支援，再升套件、重新建置，把自己改寫的頁面點過一遍。Keycloak 27 的部分，Keycloakify 已經寫明要升到 11.16.7 以上、重新建置，舊版的主題會載不進來。我們試做用的就是 11.16.7，但還沒在 27 上試過。
+- **升級成本**：修補版不一定要重新打包。我把同一個 jar 直接放到 Keycloak 26.8.4 上，畫面和密碼登入都正常。前面提到的授權同意頁，Keycloakify 還是送舊的欄位名稱，從原始碼看 Keycloak 也還接受，但這種改動每次都要檢查。小版本要先確認 Keycloakify 支援，再升套件、重新建置，把自己改寫的頁面點過一遍。Keycloak 27 的部分，Keycloakify 已經寫明要升到 11.16.7 以上、重新建置，舊版的主題會載不進來。我們試做用的就是 11.16.7，放到 Keycloak 27 的 nightly 上，主題能載入，登入、密碼錯誤和忘記密碼都正常。nightly 不是正式版，發布前還可能再改。
 - **Weblate**：Keycloakify 自帶一套翻譯，自己的文案用 `withCustomTranslations` 覆寫。文件的範例把翻譯直接寫在呼叫裡，我實測在 `i18n.ts` 直接 `import` 前端的 JSON 傳進去，建置後畫面也正確顯示，不用轉檔。每個語系的 key 要一致，少一個 `tsc` 就會報錯。反過來，Keycloak 後台的 Realm overrides 對 Keycloakify 自己畫的介面文字沒有作用，實測登入頁只有兩個 key 是從伺服器帶過來的。Keycloakify 內建的繁中語系叫 `zh-TW`，比英文少了 16 個字串，例如 Passkey 登入的標題，試做時先用英文補上。
 
 ### 用 Keycloakify 寫 Angular 主題（社群）
@@ -128,11 +128,13 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 Keycloak 能載
 
 一樣是 Keycloakify，只是改用 Angular 寫。我們也試做了一版，設計系統的 PrimeNG 元件可以直接用，接法跟前端 App 一樣，登入和密碼錯誤的提示都正常。
 
-試做時遇到三個問題。官方的 Angular 登入頁沒有 Passkey，20 版和最新的 22 版都沒有，要自己接。沒改寫的內建頁面只套 PrimeNG 的 class 不會有樣式，因為 PrimeNG 要元件真的用到才會載入它的 CSS，要在外框放一個隱藏的元件讓 CSS 先載入。打包出來的主題 jar 有 10.7 MB，React 版是 2.8 MB。
+試做時遇到三個問題。第一個是 Passkey。官方的 Angular 登入頁沒有 Passkey 按鈕，20 版和最新的 22 版都沒有，要自己接。我們照 React 版的做法接上後，在 26.8.3、26.8.4 和 Keycloak 27 的 nightly 上都能用 Passkey 登入。但註冊 Passkey 的頁面會失敗。Keycloak 修 CVE-2026-8830 時，在註冊頁的模板加了一個隱藏欄位，註冊用的 JS 會寫值進去，Keycloakify Angular 的註冊頁到 22 版都還沒補上，JS 找不到欄位就整個失敗，要自己覆寫這一頁。React 版的 Keycloakify 已經補上了，這也是社群套件要跟上 Keycloak 資安修正的例子。
+
+第二個是沒改寫的內建頁面，只套 PrimeNG 的 class 不會有樣式。PrimeNG 要元件真的用到才會載入它的 CSS，所以要在外框放一個隱藏的元件，讓 CSS 先載入。第三個是大小，打包出來的主題 jar 有 10.7 MB，React 版是 2.8 MB。
 
 - **CVE 檢查**：跟第三種一樣要另外掃主題專案的 lockfile，套件換成 Angular。
-- **升級成本**：除了 Keycloak，還要跟著 Angular 走。整合套件的支援表只有 Angular 22 標成有維護，Angular 20 那條線最後一次發布是 2025 年 11 月。試做版為了配合設計系統套件只能用 20，之後前端升 Angular，主題也要一起換版本線。
-- **Weblate**：一樣用 `withCustomTranslations` 覆寫翻譯，做法跟第三種相同。
+- **升級成本**：修補版跟 React 版一樣，同一個 jar 直接放到 26.8.4 上，登入、密碼錯誤和忘記密碼都正常。放到 Keycloak 27 的 nightly 上也能載入、登入。除了 Keycloak，還要跟著 Angular 走。整合套件的支援表只有 Angular 22 標成有維護，Angular 20 那條線最後一次發布是 2025 年 11 月。試做版為了配合設計系統套件只能用 20，之後前端升 Angular，主題也要一起換版本線。
+- **Weblate**：一樣用 `withCustomTranslations` 覆寫翻譯。我實測直接 `import` 前端的 JSON，登入頁和沒改寫的內建頁面都顯示 JSON 裡的文字，key 不一致時 `ng build` 一樣會報錯。
 
 ### 自己寫串接，讓模板把資料交給 Angular 畫面（官方機制，串接自己寫）
 
@@ -148,13 +150,13 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 Keycloak 能載
 
 | 做法 | 官方或社群 | 依 client 切換 | CVE 檢查 | 修補版 | 小版本、Keycloak 27 | Weblate |
 | --- | --- | --- | --- | --- | --- | --- |
-| 繼承 keycloak.v2 | 官方 | 每個 client 選不同子主題，新增要重新部署，第三方登入按鈕共用 | 主題沒新增套件 | 不用動 | 小版本要看過各頁，27 要把 CSS 對到 PatternFly 6 | 用腳本把 JSON 轉成 properties |
+| 繼承 keycloak.v2 | 官方 | 每個 client 選不同子主題，新增要重新部署，第三方登入按鈕共用 | 主題沒新增套件 | 不用動 | 小版本要看過各頁，27 沒改 parent 會變回預設外觀 | 用腳本把 JSON 轉成 properties |
 | 覆寫 FreeMarker 模板 | 官方 | 同一主題讀 client 屬性 | 主題沒新增套件 | 改過的檔案要比對 | 每次比對，27 要重做 | 用腳本把 JSON 轉成 properties |
-| Keycloakify React | 社群 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 實測不用重新打包 | 等 Keycloakify 支援後重新建置，27 要 11.16.7 以上 | 直接 import JSON，已實測 |
-| Keycloakify Angular | 社群 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 應該同 React，未實測 | 等 Keycloakify 支援，還要跟 Angular 版本線 | 同 React，未實測 |
+| Keycloakify React | 社群 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 不用重新打包 | 等 Keycloakify 支援後重新建置，27 要 11.16.7 以上 | 直接 import JSON |
+| Keycloakify Angular | 社群 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 不用重新打包 | 同 React，還要跟 Angular 版本線 | 直接 import JSON |
 | 自己寫串接 | 官方機制，串接自己寫 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 用到的頁面都要檢查 | 每次都要自己追 | 直接讀 JSON |
 
-先看每個機構之間的差異有多大。如果只是換 logo、文案和配色，第三方登入按鈕也能共用，或改由前端 App 帶 `kc_idp_hint` 直接轉過去，那繼承 `keycloak.v2`、替每個 client 選一個子主題就夠了。這樣不用建置，也不用多掃 lockfile，只要預留 Keycloak 27 把 CSS 對到 PatternFly 6 的時間。
+先看每個機構之間的差異有多大。如果只是換 logo、文案和配色，第三方登入按鈕也能共用，或改由前端 App 帶 `kc_idp_hint` 直接轉過去，那繼承 `keycloak.v2`、替每個 client 選一個子主題就夠了。這樣不用建置，也不用多掃 lockfile，只要預留 Keycloak 27 把 CSS 對到 PatternFly 6 的時間，而且要在升級前改好，不然登入頁會直接變回預設外觀。
 
 不過每加一個機構就多一個子主題。機構會一直增加的話，改用讀 client 屬性的覆寫模板或 Keycloakify 會比較省事。
 
@@ -162,10 +164,10 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 Keycloak 能載
 
 要改的頁面多、機構之間差異大，就用 Keycloakify React，新增機構只要設好 client 屬性，Keycloak 的資料格式也交給它追，CI 則要多掃一份 lockfile。只拉出真的要改的頁面，升級時要點過的頁面也比較少。
 
-剩下的 Keycloakify Angular 和自己寫串接，我都不優先考慮。Angular 版雖然能用設計系統的元件，但要多跟一條 Angular 的版本線，官方登入頁也沒有 Passkey。自己寫串接則要自己追所有資料格式。
+剩下的 Keycloakify Angular 和自己寫串接，我都不優先考慮。Angular 版雖然能用設計系統的元件，但要多跟一條 Angular 的版本線，Passkey 要自己接，註冊頁也要自己補上 Keycloak 資安修正加的欄位。自己寫串接則要自己追所有資料格式。
 
 翻譯的部分，選哪一種都能讓前端的 JSON 當唯一來源。後三種直接讀 JSON，前兩種要在主題建置時用腳本挑出登入頁用到的 key，轉成 `messages_zh_Hant.properties`。Keycloak 伺服器帶過來的錯誤訊息，還是用 Keycloak 自己的翻譯。
 
-![Weblate 只維護一份前端的 zh-Hant-TW.json，分成四條路。前端 App 直接讀這份 JSON；主題建置腳本挑出登入頁用到的 key 轉成 messages_zh_Hant.properties，給 ① 繼承 keycloak.v2 和 ② 覆寫 FreeMarker 模板用；Keycloakify 在 i18n.ts 直接 import JSON，③ React 已實測，④ Angular 未實測；⑤ 自己寫串接的 Angular 畫面也直接讀 JSON。Keycloak 伺服器帶過來的錯誤訊息，用 Keycloak 自己的翻譯](https://res.cloudinary.com/dseg0uwc9/image/upload/v1798005821/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/keycloak-login-theme-options/weblate-flow.png)
+![Weblate 只維護一份前端的 zh-Hant-TW.json，分成四條路。前端 App 直接讀這份 JSON；主題建置腳本挑出登入頁用到的 key 轉成 messages_zh_Hant.properties，給 ① 繼承 keycloak.v2 和 ② 覆寫 FreeMarker 模板用；③ React 和 ④ Angular 的 Keycloakify 都在 i18n.ts 直接 import JSON；⑤ 自己寫串接的 Angular 畫面也直接讀 JSON。Keycloak 伺服器帶過來的錯誤訊息，用 Keycloak 自己的翻譯](https://res.cloudinary.com/dseg0uwc9/image/upload/v1798014166/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/keycloak-login-theme-options/weblate-flow.png)
 
 想自己動手試，最快的是繼承 `keycloak.v2` 做兩個子主題，在後台讓兩個 client 各選一個，然後切換繁中、英文和深色模式，把需求裡的每一頁都點過。對不上設計稿的那幾頁，分別用覆寫模板和 Keycloakify 各做一次，看哪邊要維護的檔案比較少。
