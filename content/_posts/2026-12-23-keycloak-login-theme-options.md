@@ -114,7 +114,7 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 Keycloak 能載
 
 我們的試做版只拉出了登入頁和外框兩個檔案，依 client 屬性切換機構名稱、logo 和第三方登入按鈕。改 client 的屬性就能換畫面，不用重新打包主題。開發時不用起 Keycloak，用假資料就能預覽每一頁。
 
-試做時有個 hook 太早執行，JS 一出錯，整頁就變成空白，所以上線前一定要在真的 Keycloak 上點過一遍。另外設計系統的 PrimeNG 元件是 Angular 寫的，React 不能直接用，畫面要照設計系統的 token 重刻。
+畫面完全由瀏覽器裡的 JS 產生，只要執行時出錯，頁面就會停在空殼，沒有伺服器產生的畫面可以退回。試做時就遇過一次，原因是有段程式在頁面資料準備好之前就先執行了。所以上線前要在真的 Keycloak 上把每個流程都走過一遍。另外設計系統的 PrimeNG 元件是 Angular 寫的，React 不能直接用，畫面要照設計系統的 token 重刻。
 
 - **CVE 檢查**：我用 syft 和 trivy 掃了放進主題 jar 的 Keycloak image，兩個工具都列出 500 多個 Java 套件，npm 套件是 0 個。jar 裡只有 Vite 打包壓縮過的 JS，沒有 `package.json`，工具找不到套件名稱和版本。改掃主題專案的 `pnpm-lock.yaml`，兩個工具都列出 React、keycloakify 等 7 個執行時用到的套件。Vite 只在建置時用到，所以不在清單裡。CI 要另外對這份 lockfile 跑 CVE 檢查。
 - **升級成本**：修補版不一定要重新打包。我把同一個 jar 直接放到 Keycloak 26.8.4 上，畫面和密碼登入都正常。前面提到的授權同意頁，Keycloakify 還是送舊的欄位名稱，從原始碼看 Keycloak 也還接受，但這種改動每次都要檢查。小版本要先確認 Keycloakify 支援，再升套件、重新建置，把自己改寫的頁面點過一遍。Keycloak 27 的部分，Keycloakify 已經寫明要升到 11.16.7 以上、重新建置，舊版的主題會載不進來。我們試做用的就是 11.16.7，但還沒在 27 上試過。
@@ -152,9 +152,11 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 Keycloak 能載
 | Keycloakify Angular | 社群 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 應該同 React，未實測 | 等 Keycloakify 支援，還要跟 Angular 版本線 | 同 React，未實測 |
 | 自己寫串接 | 官方機制，串接自己寫 | 同一主題讀 client 屬性 | 要另外掃主題 lockfile | 用到的頁面都要檢查 | 每次都要自己追 | 直接讀 JSON |
 
-第一個要問的是，每個機構換一套 logo、文案和配色夠不夠。第三方登入按鈕也要能共用，或改由前端 App 帶 `kc_idp_hint` 直接轉過去。可以的話，繼承 `keycloak.v2` 再替每個 client 選子主題就好，不用建置、不用多掃 lockfile，要預留的是 Keycloak 27 把 CSS 對到 PatternFly 6 的時間。但機構會一直增加的話，子主題也會跟著變多，改用讀 client 屬性的覆寫模板或 Keycloakify 比較省事。
+先看每個機構之間的差異有多大。如果只是換 logo、文案和配色，第三方登入按鈕也能共用，或改由前端 App 帶 `kc_idp_hint` 直接轉過去，那繼承 `keycloak.v2`、替每個 client 選一個子主題就夠了。這樣不用建置，也不用多掃 lockfile，只要預留 Keycloak 27 把 CSS 對到 PatternFly 6 的時間。
 
-各機構的版面或顯示內容不一樣，或要做到跟設計稿一模一樣，就是在覆寫模板和 Keycloakify React 之間選。只改一兩個檔案，例如第三方登入按鈕，覆寫模板比較單純，代價是每次升級都要比對那幾個檔案，把上游的資安修正搬進來，所以最好避開 `template.ftl` 這種每頁共用的檔案。要改的頁面多、機構之間差異大，就用 Keycloakify React，新增機構只要設好 client 屬性，Keycloak 的資料格式也交給它追，CI 則要多掃一份 lockfile。只拉出真的要改的頁面，升級時要點過的頁面也比較少。Angular 版雖然能用設計系統的元件，但要多跟一條 Angular 的版本線，官方登入頁也沒有 Passkey；自己寫串接要自己追所有資料格式。這兩種我都不優先考慮。
+不過每加一個機構就多一個子主題。機構會一直增加的話，改用讀 client 屬性的覆寫模板或 Keycloakify 會比較省事。
+
+各機構的版面或顯示內容不一樣，或要做到跟設計稿一模一樣，就是在覆寫模板和 Keycloakify React 之間選。只改一兩個檔案，例如第三方登入按鈕，覆寫模板比較單純，代價是每次升級都要比對那幾個檔案，把上游的資安修正搬進來，所以最好避開 `template.ftl` 這種每頁共用的檔案。要改的頁面多、機構之間差異大，就用 Keycloakify React，新增機構只要設好 client 屬性，Keycloak 的資料格式也交給它追，CI 則要多掃一份 lockfile。只拉出真的要改的頁面，升級時要點過的頁面也比較少。剩下的 Keycloakify Angular 和自己寫串接，我都不優先考慮。Angular 版雖然能用設計系統的元件，但要多跟一條 Angular 的版本線，官方登入頁也沒有 Passkey。自己寫串接則要自己追所有資料格式。
 
 翻譯的部分，選哪一種都能讓前端的 JSON 當唯一來源。後三種直接讀 JSON，前兩種要在主題建置時用腳本挑出登入頁用到的 key，轉成 `messages_zh_Hant.properties`。Keycloak 伺服器帶過來的錯誤訊息，還是用 Keycloak 自己的翻譯。
 
