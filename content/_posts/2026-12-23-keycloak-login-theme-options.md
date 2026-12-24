@@ -50,7 +50,7 @@ description: "認證換成 Keycloak 後，登入頁改由 Keycloak 產生。從 
 
 > [Keycloak 發布紀錄](https://github.com/keycloak/keycloak/releases)
 
-Keycloak 的修補版出得很頻繁，26.5 到 26.8 這四個系列，間隔的中位數大約兩週。小版本在 2026 年是 1 月、4 月、7 月、10 月各出一次。修補版有資安修正時要能盡快升，小版本和之後的大版本，則要知道每次升級要花多少時間。
+Keycloak 的修補版出得很頻繁，26.5 到 26.8 這四個系列，間隔的中位數大約兩週。小版本在 2026 年是 1 月、4 月、7 月、10 月各出一次。修補版有資安修正時要能馬上升，小版本和之後的大版本，就要先知道每次升級大概要花多少時間。
 
 **Weblate 能不能用同一份翻譯**
 
@@ -58,9 +58,9 @@ Keycloak 的修補版出得很頻繁，26.5 到 26.8 這四個系列，間隔的
 
 ## 比較五種做法的運作方式
 
-五種做法差在登入頁的 HTML 由誰產生。前兩種是 Keycloak 在伺服器端用 FreeMarker 模板產生完整的 HTML；後三種的模板只輸出一個空殼，把整理好的頁面資料交給瀏覽器裡的 JS，畫面由 React 或 Angular 畫出來。
+五種做法差在登入頁的 HTML 由誰產生。前兩種是 Keycloak 在伺服器上用 FreeMarker 模板做好整頁 HTML。後三種的模板只輸出一個空殼和頁面資料，畫面由瀏覽器裡的 React 或 Angular 畫出來。
 
-差別在出錯的時候。我在本機抓了兩種的登入頁來看，伺服器產生的 HTML 裡已經有完整的表單，JS 載入失敗也能送出；Keycloakify React 版的 HTML 裡沒有表單，JS 一出錯就整頁空白。
+使用者感覺得到的差別在出錯的時候。我在本機打開兩種登入頁的原始碼，伺服器做好的那種已經有完整的表單，JS 載不進來也能登入。Keycloakify React 版裡沒有表單，只有一支 JS，JS 一出錯整頁就是白的。
 
 ![左邊是 ① 繼承 keycloak.v2 和 ② 覆寫 FreeMarker 模板，Keycloak 容器映像檔裡的 FreeMarker 模板加上 PatternFly 5 樣式產生完整的 HTML，瀏覽器直接顯示登入頁。主題本身沒有新增套件，PatternFly 包在內建的 jar 裡，跟著 Keycloak 升級；覆寫模板時如果另外載入前端套件，也要列進 SBOM。右邊是 ③ Keycloakify React、④ Keycloakify Angular 和 ⑤ 自己寫串接，FreeMarker 模板只輸出 HTML 空殼和頁面資料，主題專案裡登入頁用到的 npm 套件在建置時打包進主題 jar，瀏覽器再用 React 或 Angular 畫出登入頁。用 Keycloakify React 實測，只掃 image 找到的 npm 套件是 0 個，改掃 pnpm-lock.yaml 才找到 React、keycloakify 等 7 個執行時套件，所以還要另外掃主題專案的 lockfile](https://res.cloudinary.com/dseg0uwc9/image/upload/v1798009107/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/keycloak-login-theme-options/render-paths.png)
 
@@ -100,7 +100,7 @@ styles=css/styles.css css/custom.css
 
 一樣是繼承父主題，但把要改的頁面 `.ftl` 模板複製一份出來改，HTML 結構想怎麼改都可以。模板也讀得到 client 的屬性，可以在同一個主題裡依 client 決定要顯示什麼。第三方登入按鈕在 `keycloak.v2` 裡是獨立的 `social-providers.ftl`，只覆寫這一個檔案也行。
 
-我試做時只覆寫 `login.ftl`，不碰每一頁共用的外框 `template.ftl`。最容易出錯的是官方模板替特殊情況準備的東西，例如逾時重新驗證時帳號要變成唯讀，第一版漏掉，使用者打成別的帳號就一直登入失敗。所以改之前先照抄官方版、截圖確認跟原本一樣，再一點一點改。另外只覆寫登入頁的話，忘記密碼、OTP 這些頁還是原本的樣子，要一致就要一頁一頁覆寫。
+我試做時只覆寫 `login.ftl`，不碰每一頁共用的外框 `template.ftl`。最容易出錯的，是官方模板替特殊情況準備好的東西，例如逾時重新驗證時帳號要變成唯讀，第一版漏掉，使用者打成別的帳號就一直登入失敗。所以改之前先照抄官方版、截圖確認跟原本一樣，再一點一點改。另外只覆寫登入頁的話，忘記密碼、OTP 這些頁還是原本的樣子，要一致就要一頁一頁覆寫。
 
 - **CVE 檢查**：跟第一種一樣，模板不會新增套件。如果在模板裡另外載入前端套件，就要自己把它們加進 SBOM。
 - **升級成本**：覆寫了哪個檔案，那個檔案的上游修改就不會自動進來，資安修正也一樣，每次升級都要比對、手動搬。修補版也會動模板，例如 26.8.4 修了授權同意頁的一個安全問題，模板送出的欄位跟著改名，伺服器暫時還接受舊名稱。每一頁共用的外框 `template.ftl`（頁首、語系選單和表單外層）過去一年在 26.x 改了 5 次，其中兩次是加強輸出跳脫。1 月那次把部分訊息改成純文字顯示，4 月那次補上 JS 區塊裡的跳脫，還回補到修補版 26.6.2。到了 Keycloak 27，登入頁模板搬到 `base` 主題，結構也改了，覆寫的檔案要重做，`parent` 也要跟第一種一樣先改好。
@@ -122,7 +122,7 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 jar。jar 是 J
 
 - **CVE 檢查**：我用 syft 和 trivy 掃了放進主題 jar 的 Keycloak image，兩個工具都列出 500 多個 Java 套件，npm 套件是 0 個。jar 裡只有 Vite 打包壓縮過的 JS，沒有 `package.json`，工具找不到套件名稱和版本。改掃主題專案的 `pnpm-lock.yaml`，兩個工具都列出 React、keycloakify 等 7 個執行時用到的套件。Vite 只在建置時用到，所以不在清單裡。CI 要另外對這份 lockfile 跑 CVE 檢查。
 - **升級成本**：修補版不一定要重新打包。我把同一個 jar 直接放到 Keycloak 26.8.4 上，畫面和密碼登入都正常。前面提到的授權同意頁，Keycloakify 還是送舊的欄位名稱，從原始碼看 Keycloak 也還接受，但這種改動每次都要檢查。小版本要先確認 Keycloakify 支援，再升套件、重新建置，把自己改寫的頁面點過一遍。Keycloak 27 的部分，Keycloakify 已經寫明要升到 11.16.7 以上、重新建置，舊版的主題會載不進來。我們試做用的就是 11.16.7，放到 Keycloak 27 的 nightly 上，主題能載入，登入、密碼錯誤和忘記密碼都正常。nightly 不是正式版，發布前還可能再改。
-- **Weblate**：Keycloakify 自帶一套翻譯，自己的文案用 `withCustomTranslations` 覆寫。文件的範例把翻譯直接寫在呼叫裡，我實測在 `i18n.ts` 直接 `import` 前端的 JSON 傳進去，建置後畫面也正確顯示，不用轉檔。每個語系的 key 要一致，少一個 `tsc` 就會報錯。反過來，Keycloak 後台的 Realm overrides 對 Keycloakify 自己畫的介面文字沒有作用，實測登入頁只有兩個 key 是從伺服器帶過來的。Keycloakify 內建的繁中語系叫 `zh-TW`，比英文少了 16 個字串，例如 Passkey 登入的標題，試做時先用英文補上。
+- **Weblate**：Keycloakify 自帶一套翻譯，自己的文案用 `withCustomTranslations` 覆寫。文件的範例把翻譯直接寫在呼叫裡，我實測在 `i18n.ts` 直接 `import` 前端的 JSON 傳進去，建置後畫面也正確顯示，不用轉檔。每個語系的 key 要一致，少一個 `tsc` 就會報錯。另外 Keycloak 後台的 Realm overrides 改不到 Keycloakify 自己畫的介面文字，實測登入頁只有兩個 key 是從伺服器帶過來的。Keycloakify 內建的繁中語系叫 `zh-TW`，比英文少了 16 個字串，例如 Passkey 登入的標題，試做時先用英文補上。
 
 ### 用 Keycloakify 寫 Angular 主題（社群）
 
@@ -132,7 +132,7 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 jar。jar 是 J
 
 試做時遇到三個問題。第一個是 Passkey。官方的 Angular 登入頁沒有 Passkey 按鈕，20 版和最新的 22 版都沒有，要自己接。照 React 版的做法接上後，就能用 Passkey 登入。
 
-但註冊 Passkey 的頁面會失敗。Keycloak 修 CVE-2026-8830 時，在註冊頁的模板加了一個隱藏欄位，註冊用的 JS 會寫值進去，Keycloakify Angular 的註冊頁到 22 版都還沒補上，JS 找不到欄位就整個失敗，要自己覆寫這一頁。React 版的 Keycloakify 已經補上了，這也是社群套件要跟上 Keycloak 資安修正的例子。
+但註冊 Passkey 的頁面會失敗。Keycloak 修 CVE-2026-8830 時，在註冊頁的模板加了一個隱藏欄位，註冊用的 JS 會寫值進去，Keycloakify Angular 的註冊頁到 22 版都還沒補上，JS 找不到欄位就整個失敗，要自己覆寫這一頁。React 版的 Keycloakify 已經補上了，Angular 版還沒跟上。
 
 第二個是沒改寫的內建頁面，只套 PrimeNG 的 class 不會有樣式。PrimeNG 要元件真的用到才會載入它的 CSS，所以要在外框放一個隱藏的元件，讓 CSS 先載入。第三個是大小，打包出來的主題 jar 有 10.7 MB，React 版是 2.8 MB。
 
@@ -144,7 +144,7 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 jar。jar 是 J
 
 不用 Keycloakify，自己寫 `.ftl` 把頁面資料輸出成 JSON，再載入自己的 Angular 畫面。用的都是 Keycloak 的主題機制，但中間那層轉接要自己寫，等於做一個小型的 Keycloakify。
 
-每一頁要傳哪些資料、輸出時怎麼跳脫、表單送回 Keycloak 的欄位、錯誤訊息、Passkey 要跑的腳本，都要自己接。這些都會跟著 Keycloak 版本變，畫面反而最簡單。
+每一頁要傳哪些資料、輸出時怎麼跳脫、表單送回 Keycloak 的欄位、錯誤訊息、Passkey 要跑的腳本，都要自己接。這些都會跟著 Keycloak 改版，真正要畫的畫面反而是最簡單的部分。
 
 - **CVE 檢查**：跟第三、四種一樣，主題專案的 lockfile 要另外掃。
 - **升級成本**：最高。修補版也要看自己用到的頁面有沒有改，例如 26.8.4 改名的那個欄位。
@@ -166,7 +166,7 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 jar。jar 是 J
 
 各機構的版面或顯示內容不一樣，或要做到跟設計稿一模一樣，就是在覆寫模板和 Keycloakify React 之間選。只改一兩個檔案，例如登入頁或第三方登入按鈕，覆寫模板比較單純，代價是每次升級都要比對那幾個檔案，把上游的資安修正搬進來，所以最好避開 `template.ftl` 這種每頁共用的檔案。
 
-要改的頁面多、機構之間差異大，就用 Keycloakify React，機構的差異集中在同一個主題裡，Keycloak 的資料格式也交給它追，CI 則要多掃一份 lockfile。只拉出真的要改的頁面，升級時要點過的頁面也比較少。
+要改的頁面多、機構之間差異大，就用 Keycloakify React。各機構的差異都寫在同一個主題裡，Keycloak 的資料格式也有它幫忙追，代價是 CI 要多掃一份 lockfile。只拉出真的要改的頁面，升級時要點過的頁面也比較少。
 
 剩下的 Keycloakify Angular 和自己寫串接，我都不優先考慮。Angular 版雖然能用設計系統的元件，但要多跟一條 Angular 的版本線，Passkey 要自己接，註冊頁也要自己補上 Keycloak 資安修正加的欄位。自己寫串接則要自己追所有資料格式。
 
