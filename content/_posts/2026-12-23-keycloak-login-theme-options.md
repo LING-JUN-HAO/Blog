@@ -130,14 +130,14 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 jar。jar 是 J
 
 一樣是 Keycloakify，只是改用 Angular 寫。我們也試做了一版，設計系統的 PrimeNG 元件可以直接用，接法跟前端 App 一樣，登入和密碼錯誤的提示都正常。
 
-試做時遇到三個問題。第一個是 Passkey。官方的 Angular 登入頁沒有 Passkey 按鈕，20 版和最新的 22 版都沒有，要自己接。我們照 React 版的做法接上後，在 26.8.3、26.8.4 和 Keycloak 27 的 nightly 上都能用 Passkey 登入。
+試做時遇到三個問題。第一個是 Passkey。官方的 Angular 登入頁沒有 Passkey 按鈕，20 版和最新的 22 版都沒有，要自己接。照 React 版的做法接上後，就能用 Passkey 登入。
 
 但註冊 Passkey 的頁面會失敗。Keycloak 修 CVE-2026-8830 時，在註冊頁的模板加了一個隱藏欄位，註冊用的 JS 會寫值進去，Keycloakify Angular 的註冊頁到 22 版都還沒補上，JS 找不到欄位就整個失敗，要自己覆寫這一頁。React 版的 Keycloakify 已經補上了，這也是社群套件要跟上 Keycloak 資安修正的例子。
 
 第二個是沒改寫的內建頁面，只套 PrimeNG 的 class 不會有樣式。PrimeNG 要元件真的用到才會載入它的 CSS，所以要在外框放一個隱藏的元件，讓 CSS 先載入。第三個是大小，打包出來的主題 jar 有 10.7 MB，React 版是 2.8 MB。
 
 - **CVE 檢查**：跟第三種一樣要另外掃主題專案的 lockfile，套件換成 Angular。
-- **升級成本**：修補版跟 React 版一樣，同一個 jar 直接放到 26.8.4 上，登入、密碼錯誤和忘記密碼都正常。放到 Keycloak 27 的 nightly 上也能載入、登入。除了 Keycloak，還要跟著 Angular 走。整合套件的支援表只有 Angular 22 標成有維護，Angular 20 那條線最後一次發布是 2025 年 11 月。試做版為了配合設計系統套件只能用 20，之後前端升 Angular，主題也要一起換版本線。
+- **升級成本**：跟 React 版一樣，同一個 jar 直接放到 26.8.4 和 Keycloak 27 的 nightly 上，密碼和 Passkey 都能登入。除了 Keycloak，還要跟著 Angular 走。整合套件的支援表只有 Angular 22 標成有維護，Angular 20 那條線最後一次發布是 2025 年 11 月。試做版為了配合設計系統套件只能用 20，之後前端升 Angular，主題也要一起換版本線。
 - **Weblate**：一樣用 `withCustomTranslations` 覆寫翻譯。我實測直接 `import` 前端的 JSON，登入頁和沒改寫的內建頁面都顯示 JSON 裡的文字，key 不一致時 `ng build` 一樣會報錯。
 
 ### 自己寫串接，讓模板把資料交給 Angular 畫面（官方機制，串接自己寫）
@@ -170,7 +170,7 @@ Keycloakify 讓你用 React 寫登入頁，建置時再打包成 jar。jar 是 J
 
 剩下的 Keycloakify Angular 和自己寫串接，我都不優先考慮。Angular 版雖然能用設計系統的元件，但要多跟一條 Angular 的版本線，Passkey 要自己接，註冊頁也要自己補上 Keycloak 資安修正加的欄位。自己寫串接則要自己追所有資料格式。
 
-翻譯的部分，選哪一種都能讓前端的 JSON 當唯一來源。後三種直接讀 JSON，前兩種要在主題建置時用腳本挑出登入頁用到的 key，轉成 `messages_zh_Hant.properties`。Keycloak 伺服器帶過來的錯誤訊息，還是用 Keycloak 自己的翻譯。
+翻譯的部分，選哪一種都能讓前端的 JSON 當唯一來源，前兩種只是多一支轉檔腳本。Keycloak 伺服器帶過來的錯誤訊息，還是用 Keycloak 自己的翻譯。
 
 ![Weblate 只維護一份前端的 zh-Hant-TW.json，分成四條路。前端 App 直接讀這份 JSON；主題建置腳本挑出登入頁用到的 key 轉成 messages_zh_Hant.properties，給 ① 繼承 keycloak.v2 和 ② 覆寫 FreeMarker 模板用；③ React 和 ④ Angular 的 Keycloakify 都在 i18n.ts 直接 import JSON；⑤ 自己寫串接的 Angular 畫面也直接讀 JSON。Keycloak 伺服器帶過來的錯誤訊息，用 Keycloak 自己的翻譯](https://res.cloudinary.com/dseg0uwc9/image/upload/v1798014166/%E9%83%A8%E8%90%BD%E6%A0%BC%E5%B0%88%E7%94%A8/keycloak-login-theme-options/weblate-flow.png)
 
